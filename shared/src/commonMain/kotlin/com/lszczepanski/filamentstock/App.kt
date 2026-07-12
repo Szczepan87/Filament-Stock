@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +50,7 @@ fun App(platformContext: Any? = null) {
     }
     val filaments by repository.observeFilaments().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var isAddDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var activeDialog by remember { mutableStateOf<FilamentDialogState?>(null) }
 
     MaterialTheme {
         Scaffold(
@@ -69,7 +68,7 @@ fun App(platformContext: Any? = null) {
                 }
             },
             floatingActionButton = {
-                FloatingActionButton(onClick = { isAddDialogVisible = true }) {
+                FloatingActionButton(onClick = { activeDialog = FilamentDialogState.create() }) {
                     Text("+")
                 }
             },
@@ -80,21 +79,36 @@ fun App(platformContext: Any? = null) {
                 FilamentList(
                     paddingValues = contentPadding,
                     filaments = filaments,
+                    onEdit = { filament -> activeDialog = FilamentDialogState.edit(filament) },
                 )
             }
         }
 
-        if (isAddDialogVisible) {
-            AddFilamentDialog(
-                onDismiss = { isAddDialogVisible = false },
-                onAdd = { newFilament ->
+        activeDialog?.let { dialog ->
+            FilamentFormDialog(
+                state = dialog,
+                onDismiss = { activeDialog = null },
+                onSubmit = { newFilament ->
                     scope.launch {
-                        repository.addFilament(newFilament)
-                        isAddDialogVisible = false
+                        if (dialog.filament == null) {
+                            repository.addFilament(newFilament)
+                        } else {
+                            repository.updateFilament(dialog.filament.id, newFilament)
+                        }
+                        activeDialog = null
                     }
                 },
             )
         }
+    }
+}
+
+private data class FilamentDialogState(
+    val filament: Filament?,
+) {
+    companion object {
+        fun create() = FilamentDialogState(filament = null)
+        fun edit(filament: Filament) = FilamentDialogState(filament = filament)
     }
 }
 
@@ -117,6 +131,7 @@ private fun EmptyFilamentState(paddingValues: PaddingValues) {
 private fun FilamentList(
     paddingValues: PaddingValues,
     filaments: List<Filament>,
+    onEdit: (Filament) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -126,7 +141,7 @@ private fun FilamentList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items = filaments, key = { it.id }) { filament ->
-            Card {
+            Card(onClick = { onEdit(filament) }) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -162,15 +177,17 @@ private fun FilamentList(
 }
 
 @Composable
-private fun AddFilamentDialog(
+private fun FilamentFormDialog(
+    state: FilamentDialogState,
     onDismiss: () -> Unit,
-    onAdd: (NewFilament) -> Unit,
+    onSubmit: (NewFilament) -> Unit,
 ) {
-    var brand by rememberSaveable { mutableStateOf("") }
-    var gramsText by rememberSaveable { mutableStateOf("") }
-    var selectedMaterial by rememberSaveable { mutableStateOf(FilamentMaterial.PLA) }
-    var selectedColor by rememberSaveable { mutableStateOf(FilamentColor.BLACK) }
-    var showValidation by rememberSaveable { mutableStateOf(false) }
+    val initial = state.filament
+    var brand by remember(initial?.id) { mutableStateOf(initial?.brand.orEmpty()) }
+    var gramsText by remember(initial?.id) { mutableStateOf(initial?.gramsRemaining?.toString().orEmpty()) }
+    var selectedMaterial by remember(initial?.id) { mutableStateOf(initial?.material ?: FilamentMaterial.PLA) }
+    var selectedColor by remember(initial?.id) { mutableStateOf(initial?.color ?: FilamentColor.BLACK) }
+    var showValidation by remember(initial?.id) { mutableStateOf(false) }
     var materialExpanded by remember { mutableStateOf(false) }
     var colorExpanded by remember { mutableStateOf(false) }
 
@@ -180,7 +197,7 @@ private fun AddFilamentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add filament") },
+        title = { Text(if (initial == null) "Add filament" else "Edit filament") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -259,7 +276,7 @@ private fun AddFilamentDialog(
                         showValidation = true
                         return@TextButton
                     }
-                    onAdd(
+                    onSubmit(
                         NewFilament(
                             brand = brand.trim(),
                             material = selectedMaterial,
@@ -269,7 +286,7 @@ private fun AddFilamentDialog(
                     )
                 },
             ) {
-                Text("Add")
+                Text(if (initial == null) "Add" else "Save")
             }
         },
         dismissButton = {

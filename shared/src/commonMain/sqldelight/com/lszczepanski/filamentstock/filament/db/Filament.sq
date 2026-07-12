@@ -21,3 +21,11 @@ INSERT INTO filament(
     created_at_epoch_millis
 )
 VALUES (?, ?, ?, ?, ?);
+
+updateFilament:
+UPDATE filament
+SET brand = ?,
+    material = ?,
+    color = ?,
+    grams_remaining = ?
+WHERE id = ?;

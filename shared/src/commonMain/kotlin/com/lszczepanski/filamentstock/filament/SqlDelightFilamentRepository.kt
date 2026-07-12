@@ -42,4 +42,14 @@ class SqlDelightFilamentRepository(
             created_at_epoch_millis = currentTimeMillis(),
         )
     }
+
+    override suspend fun updateFilament(id: Long, newFilament: NewFilament) {
+        database.filamentQueries.updateFilament(
+            brand = newFilament.brand,
+            material = newFilament.material.name,
+            color = newFilament.color.name,
+            grams_remaining = newFilament.gramsRemaining.toLong(),
+            id = id,
+        )
+    }
 }
