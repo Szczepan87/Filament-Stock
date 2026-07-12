@@ -1,0 +1,45 @@
+package com.lszczepanski.filamentstock.filament
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import com.lszczepanski.filamentstock.filament.db.FilamentDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+fun createFilamentRepository(platformContext: Any? = null): FilamentRepository {
+    val database = FilamentDatabase(driver = createFilamentSqlDriver(platformContext))
+    return SqlDelightFilamentRepository(database)
+}
+
+class SqlDelightFilamentRepository(
+    private val database: FilamentDatabase,
+) : FilamentRepository {
+
+    override fun observeFilaments(): Flow<List<Filament>> =
+        database.filamentQueries
+            .selectAll()
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map { row ->
+                    Filament(
+                        id = row.id,
+                        brand = row.brand,
+                        material = FilamentMaterial.valueOf(row.material),
+                        color = FilamentColor.valueOf(row.color),
+                        gramsRemaining = row.grams_remaining.toInt(),
+                    )
+                }
+            }
+
+    override suspend fun addFilament(newFilament: NewFilament) {
+        database.filamentQueries.insertFilament(
+            brand = newFilament.brand,
+            material = newFilament.material.name,
+            color = newFilament.color.name,
+            grams_remaining = newFilament.gramsRemaining.toLong(),
+            created_at_epoch_millis = currentTimeMillis(),
+        )
+    }
+}

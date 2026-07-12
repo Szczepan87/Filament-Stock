@@ -1,0 +1,23 @@
+CREATE TABLE filament (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    brand TEXT NOT NULL,
+    material TEXT NOT NULL,
+    color TEXT NOT NULL,
+    grams_remaining INTEGER NOT NULL,
+    created_at_epoch_millis INTEGER NOT NULL
+);
+
+selectAll:
+SELECT *
+FROM filament
+ORDER BY created_at_epoch_millis DESC;
+
+insertFilament:
+INSERT INTO filament(
+    brand,
+    material,
+    color,
+    grams_remaining,
+    created_at_epoch_millis
+)
+VALUES (?, ?, ?, ?, ?);
