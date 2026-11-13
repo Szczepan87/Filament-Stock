@@ -59,6 +59,9 @@ fun App(platformContext: Any? = null) {
     val scope = rememberCoroutineScope()
     var activeDialog by remember { mutableStateOf<FilamentDialogState?>(null) }
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
+    var sortOrder by remember { mutableStateOf(SortOrder.NEWEST) }
+    var materialFilter by remember { mutableStateOf<FilamentMaterial?>(null) }
+    var brandFilter by remember { mutableStateOf<String?>(null) }
 
     MaterialTheme {
         Scaffold(
@@ -105,11 +108,45 @@ fun App(platformContext: Any? = null) {
                     if (filaments.isEmpty()) {
                         EmptyFilamentState(contentPadding)
                     } else {
-                        FilamentList(
-                            paddingValues = contentPadding,
-                            filaments = filaments,
-                            onEdit = { filament -> activeDialog = FilamentDialogState.edit(filament) },
-                        )
+                        val visibleFilaments = remember(filaments, sortOrder, materialFilter, brandFilter) {
+                            val filtered = filaments.filter { filament ->
+                                (materialFilter == null || filament.material == materialFilter) &&
+                                    (brandFilter == null || filament.brand == brandFilter)
+                            }
+                            when (sortOrder) {
+                                SortOrder.NEWEST -> filtered
+                                SortOrder.AMOUNT_ASC -> filtered.sortedBy { it.gramsRemaining }
+                                SortOrder.AMOUNT_DESC -> filtered.sortedByDescending { it.gramsRemaining }
+                            }
+                        }
+                        Column(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+                            FilterSortBar(
+                                brands = filaments.map { it.brand }.distinct().sorted(),
+                                sortOrder = sortOrder,
+                                onSortOrderChange = { sortOrder = it },
+                                materialFilter = materialFilter,
+                                onMaterialFilterChange = { materialFilter = it },
+                                brandFilter = brandFilter,
+                                onBrandFilterChange = { brandFilter = it },
+                            )
+                            if (visibleFilaments.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "No filaments match the selected filters.",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                }
+                            } else {
+                                FilamentList(
+                                    modifier = Modifier.weight(1f),
+                                    filaments = visibleFilaments,
+                                    onEdit = { filament -> activeDialog = FilamentDialogState.edit(filament) },
+                                )
+                            }
+                        }
                     }
                 }
                 AppScreen.Settings -> {
@@ -139,6 +176,12 @@ fun App(platformContext: Any? = null) {
             )
         }
     }
+}
+
+private enum class SortOrder(val label: String) {
+    NEWEST("Newest first"),
+    AMOUNT_ASC("Amount: low to high"),
+    AMOUNT_DESC("Amount: high to low"),
 }
 
 private enum class AppScreen {
@@ -171,15 +214,86 @@ private fun EmptyFilamentState(paddingValues: PaddingValues) {
 }
 
 @Composable
+private fun <T> FilterDropdown(
+    modifier: Modifier,
+    title: String,
+    selectedLabel: String,
+    options: List<Pair<String, T>>,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("$title: $selectedLabel", maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (label, value) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        onSelect(value)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterSortBar(
+    brands: List<String>,
+    sortOrder: SortOrder,
+    onSortOrderChange: (SortOrder) -> Unit,
+    materialFilter: FilamentMaterial?,
+    onMaterialFilterChange: (FilamentMaterial?) -> Unit,
+    brandFilter: String?,
+    onBrandFilterChange: (String?) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        FilterDropdown(
+            modifier = Modifier.fillMaxWidth(),
+            title = "Sort",
+            selectedLabel = sortOrder.label,
+            options = SortOrder.entries.map { it.label to it },
+            onSelect = onSortOrderChange,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterDropdown(
+                modifier = Modifier.weight(1f),
+                title = "Material",
+                selectedLabel = materialFilter?.label ?: "All",
+                options = listOf<Pair<String, FilamentMaterial?>>("All" to null) +
+                    FilamentMaterial.entries.map { it.label to it },
+                onSelect = onMaterialFilterChange,
+            )
+            FilterDropdown(
+                modifier = Modifier.weight(1f),
+                title = "Manufacturer",
+                selectedLabel = brandFilter ?: "All",
+                options = listOf<Pair<String, String?>>("All" to null) + brands.map { it to it },
+                onSelect = onBrandFilterChange,
+            )
+        }
+    }
+}
+
+@Composable
 private fun FilamentList(
-    paddingValues: PaddingValues,
+    modifier: Modifier,
     filaments: List<Filament>,
     onEdit: (Filament) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
