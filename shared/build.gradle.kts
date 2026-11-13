@@ -11,8 +11,15 @@ plugins {
 kotlin {
     listOf(
         iosArm64(),
-        iosSimulatorArm64()
+        iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        iosTarget.binaries.all {
+            freeCompilerArgs += listOf(
+                "-Xoverride-konan-properties=minVersion.ios=18.5;osVersionMin.ios_simulator_arm64=18.5",
+                "-linker-option",
+                "-Wl,-U,_OBJC_CLASS_\$_UIViewLayoutRegion",
+            )
+        }
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true

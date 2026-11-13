@@ -29,3 +29,22 @@ SET brand = ?,
     color = ?,
     grams_remaining = ?
 WHERE id = ?;
+
+countByMaterial:
+SELECT COUNT(*)
+FROM filament
+WHERE material = ?;
+
+countByColor:
+SELECT COUNT(*)
+FROM filament
+WHERE color = ?;
+
+countByBrand:
+SELECT COUNT(*)
+FROM filament
+WHERE brand = ?;
+
+selectDistinctBrands:
+SELECT DISTINCT brand
+FROM filament;

@@ -1,0 +1,36 @@
+CREATE TABLE material (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at_epoch_millis INTEGER NOT NULL
+);
+
+selectAll:
+SELECT *
+FROM material
+ORDER BY created_at_epoch_millis ASC;
+
+selectById:
+SELECT *
+FROM material
+WHERE id = ?;
+
+selectByName:
+SELECT *
+FROM material
+WHERE name = ?;
+
+insertMaterial:
+INSERT INTO material(
+    name,
+    created_at_epoch_millis
+)
+VALUES (?, ?);
+
+deleteMaterial:
+DELETE FROM material
+WHERE id = ?;
+
+countByName:
+SELECT COUNT(*)
+FROM material
+WHERE name = ?;

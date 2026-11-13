@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS manufacturer (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at_epoch_millis INTEGER NOT NULL
+);

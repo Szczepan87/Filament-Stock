@@ -7,9 +7,56 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+private var _filamentDatabase: FilamentDatabase? = null
+
 fun createFilamentRepository(platformContext: Any? = null): FilamentRepository {
     val database = FilamentDatabase(driver = createFilamentSqlDriver(platformContext))
+    _filamentDatabase = database
+    
+    // Initialize default materials and colors on first run
+    initializeDefaultData(database)
+    
     return SqlDelightFilamentRepository(database)
+}
+
+fun getFilamentDatabase(): FilamentDatabase {
+    return _filamentDatabase ?: error("Filament database not initialized")
+}
+
+private fun initializeDefaultData(database: FilamentDatabase) {
+    val defaultMaterials = listOf("PLA", "PETG", "ABS", "ASA")
+    val defaultColors = listOf("Black", "White", "Gray", "Red", "Green", "Blue", "Yellow", "Orange", "Purple", "Pink", "Brown", "Cyan", "Magenta", "Lime", "Teal", "Silver")
+    
+    defaultMaterials.forEach { name ->
+        val exists = database.materialQueries.countByName(name).executeAsOne() > 0L
+        if (!exists) {
+            database.materialQueries.insertMaterial(
+                name = name,
+                created_at_epoch_millis = currentTimeMillis(),
+            )
+        }
+    }
+    
+    // Brands entered before manufacturers existed become manufacturers
+    database.filamentQueries.selectDistinctBrands().executeAsList().forEach { brand ->
+        val name = brand.trim()
+        if (name.isNotEmpty() && database.manufacturerQueries.countByName(name).executeAsOne() == 0L) {
+            database.manufacturerQueries.insertManufacturer(
+                name = name,
+                created_at_epoch_millis = currentTimeMillis(),
+            )
+        }
+    }
+
+    defaultColors.forEach { name ->
+        val exists = database.colorQueries.countByName(name).executeAsOne() > 0L
+        if (!exists) {
+            database.colorQueries.insertColor(
+                name = name,
+                created_at_epoch_millis = currentTimeMillis(),
+            )
+        }
+    }
 }
 
 class SqlDelightFilamentRepository(

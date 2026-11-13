@@ -15,6 +15,21 @@ data class NewFilament(
     val gramsRemaining: Int,
 )
 
+data class Material(
+    val id: Long,
+    val name: String,
+)
+
+data class Manufacturer(
+    val id: Long,
+    val name: String,
+)
+
+data class Color(
+    val id: Long,
+    val name: String,
+)
+
 enum class FilamentMaterial(val label: String) {
     PLA("PLA"),
     PETG("PETG"),

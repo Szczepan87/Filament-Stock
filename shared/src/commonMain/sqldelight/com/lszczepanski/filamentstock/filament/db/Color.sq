@@ -1,0 +1,36 @@
+CREATE TABLE color (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at_epoch_millis INTEGER NOT NULL
+);
+
+selectAll:
+SELECT *
+FROM color
+ORDER BY created_at_epoch_millis ASC;
+
+selectById:
+SELECT *
+FROM color
+WHERE id = ?;
+
+selectByName:
+SELECT *
+FROM color
+WHERE name = ?;
+
+insertColor:
+INSERT INTO color(
+    name,
+    created_at_epoch_millis
+)
+VALUES (?, ?);
+
+deleteColor:
+DELETE FROM color
+WHERE id = ?;
+
+countByName:
+SELECT COUNT(*)
+FROM color
+WHERE name = ?;
